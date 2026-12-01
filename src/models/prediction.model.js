@@ -20,6 +20,10 @@ const predictionSchema = new mongoose.Schema({
   },
 
   // Metadatos enviados por el orquestador
+  featureCount: {
+    type: Number,
+    required: true
+  },
   dataId: {
     type: String,
     default: null

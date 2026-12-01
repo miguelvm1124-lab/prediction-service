@@ -58,6 +58,7 @@ He seguido lo que pone en el documento de contratos.
 {
   "features": [0.427, 16.86, 1.289, 9, 0, 1, 1],
   "meta": {
+    "featureCount": 7,
     "dataId": "6772c1f3e2a0b12345678901",
     "source": "orchestrator",
     "correlationId": "0f8fad5b-d9cb-469f-a165-70867728950e"
@@ -70,7 +71,7 @@ Respuesta (201):
   "predictionId": "6b0eb43dad48148fae248c52",
   "prediction": 29.33011817932129,
   "timestamp": "2026-12-01T11:49:17.531Z",
-  "latencyMs": 1
+  "latencyMs": 0.2
 }
 ```
 
@@ -78,10 +79,11 @@ Si no se mandan 7 números devuelve 400 (`Se esperan 7 valores numéricos`), si 
 
 ## Cómo está organizado
 
-Al principio lo hice todo en un único `server.js` y luego lo refactoricé siguiendo el PDF de refactorización (se puede ver en el historial de commits):
+Al principio lo hice todo en un único `server.js` y luego lo refactoricé siguiendo el PDF de refactorización. La versión original la he dejado en `server_old.js` como pide el PDF:
 
 ```
 server.js                      -> conecta a Mongo, carga el modelo y arranca el servidor
+server_old.js                  -> versión original, todo en un archivo (no se usa)
 src/app.js                     -> crea la app de Express y registra las rutas
 src/routes/                    -> qué URL va a qué función del controlador
 src/controllers/               -> recibe la petición, llama a los servicios y responde
@@ -93,7 +95,7 @@ modelo/                        -> modelo.onnx y normalizacion.json
 
 ## Qué se guarda en MongoDB
 
-Base de datos `prediction`, colección `predictions`. Por cada predicción guardo las features que llegaron, el resultado, el `dataId`, el `source` y el `correlationId` que manda el orquestador, la versión del modelo, lo que ha tardado (`latencyMs`) y las fechas. Lo del `dataId` sirve para poder saber luego de qué muestra del acquisition-service salió cada predicción.
+Base de datos `prediction`, colección `predictions`. Por cada predicción guardo lo que pide la tarjeta de persistencia: el `dataId`, las `features`, la `prediction`, el `featureCount`, el `source` y la `latencyMs` (medida en el servicio con `performance.now()`). Además guardo el `correlationId` del contrato, la versión del modelo y las fechas. Lo del `dataId` sirve para poder saber luego de qué muestra del acquisition-service salió cada predicción.
 
 ## El modelo
 
