@@ -9,12 +9,25 @@ const normPath = path.join(__dirname, "../../modelo/normalizacion.json");
 // Cargar parámetros de normalización
 const norm = JSON.parse(fs.readFileSync(normPath, "utf8"));
 
-let session;
+// Versión del modelo (se lee del .env)
+const MODEL_VERSION = process.env.MODEL_VERSION || "v1.0";
+
+let session = null;
 
 // Inicializar el modelo
 async function initModel() {
   session = await ort.InferenceSession.create(modelPath);
   console.log("Modelo ONNX cargado correctamente");
+}
+
+// ¿Está el modelo cargado y listo para predecir?
+function isReady() {
+  return session !== null;
+}
+
+// Versión del modelo
+function getModelVersion() {
+  return MODEL_VERSION;
 }
 
 // Obtener nombres de las características
@@ -58,6 +71,8 @@ async function predict(features) {
 
 module.exports = {
   initModel,
+  isReady,
+  getModelVersion,
   getFeatures,
   predict
 };
