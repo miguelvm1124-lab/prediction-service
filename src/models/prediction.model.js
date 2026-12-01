@@ -22,7 +22,8 @@ const predictionSchema = new mongoose.Schema({
   // Metadatos enviados por el orquestador
   featureCount: {
     type: Number,
-    required: true
+    required: true,
+    enum: [7]
   },
   dataId: {
     type: String,
@@ -38,10 +39,6 @@ const predictionSchema = new mongoose.Schema({
   },
 
   // Información de la ejecución
-  modelVersion: {
-    type: String,
-    required: true
-  },
   latencyMs: {
     type: Number,
     required: true

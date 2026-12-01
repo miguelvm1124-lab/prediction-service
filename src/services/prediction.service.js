@@ -17,7 +17,7 @@ const norm = JSON.parse(
 );
 
 // Versión del modelo (se lee del .env)
-const MODEL_VERSION = process.env.MODEL_VERSION || "v1.0";
+const MODEL_VERSION = "v1.0";
 
 let session = null;
 

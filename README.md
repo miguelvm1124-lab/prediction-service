@@ -24,12 +24,11 @@ Modelo ONNX cargado correctamente
 Servidor en http://localhost:3002
 ```
 
-El `.env` tiene tres variables:
+El `.env` tiene dos variables:
 
 ```
 PORT=3002
 MONGO_URI=mongodb://localhost:27017/prediction
-MODEL_VERSION=v1.0
 ```
 
 El `.env` no se sube a GitHub (está en el .gitignore), por eso he dejado un `.env.example` con lo mismo.
@@ -95,7 +94,7 @@ modelo/                        -> modelo.onnx y normalizacion.json
 
 ## Qué se guarda en MongoDB
 
-Base de datos `prediction`, colección `predictions`. Por cada predicción guardo lo que pide la tarjeta de persistencia: el `dataId`, las `features`, la `prediction`, el `featureCount`, el `source` y la `latencyMs` (medida en el servicio con `performance.now()`). Además guardo el `correlationId` del contrato, la versión del modelo y las fechas. Lo del `dataId` sirve para poder saber luego de qué muestra del acquisition-service salió cada predicción.
+Base de datos `prediction`, colección `predictions`. Por cada predicción guardo lo que pide la tarjeta de persistencia: el `dataId`, las `features`, la `prediction`, el `featureCount`, el `source` y la `latencyMs` (medida en el servicio con `performance.now()`). Además guardo el `correlationId` del contrato y las fechas. Lo del `dataId` sirve para poder saber luego de qué muestra del acquisition-service salió cada predicción.
 
 ## El modelo
 

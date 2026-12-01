@@ -47,6 +47,13 @@ async function predict(req, res) {
     try {
         const { features, meta = {} } = req.body || {};
 
+        // featureCount debe ser 7 (contrato)
+        if (meta.featureCount !== undefined && meta.featureCount !== 7) {
+            return res.status(400).json({
+                error: "featureCount debe ser 7"
+            });
+        }
+
         const {prediction, latencyMs} =
                 await predictionService.predict(features);
 
@@ -58,7 +65,6 @@ async function predict(req, res) {
             featureCount: meta.featureCount ?? features.length,
             source: meta.source ?? null,
             correlationId: meta.correlationId ?? null,
-            modelVersion: predictionService.getModelVersion(),
             latencyMs
         });
 
