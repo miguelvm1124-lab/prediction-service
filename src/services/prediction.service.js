@@ -1,25 +1,18 @@
+'use strict';
+
 const ort = require("onnxruntime-node");
 const path = require("path");
 const fs = require("fs");
+const Prediction = require("../models/prediction.model");
 
 // Rutas de los archivos del modelo
-const modelPath = path.join(
-    __dirname, "../../modelo/modelo.onnx"
-);
-
-const normPath = path.join(
-    __dirname, "../../modelo/normalizacion.json"
-);
+const modelPath = path.join(__dirname, "../../modelo/modelo.onnx");
+const normPath = path.join(__dirname, "../../modelo/normalizacion.json");
 
 // Cargar parámetros de normalización
-const norm = JSON.parse(
-    fs.readFileSync(normPath, "utf8")
-);
+const norm = JSON.parse(fs.readFileSync(normPath, "utf8"));
 
-// Versión del modelo (se lee del .env)
-const MODEL_VERSION = "v1.0";
-
-let session = null;
+let session;
 
 // Inicializar el modelo
 async function initModel() {
@@ -27,14 +20,9 @@ async function initModel() {
     console.log("Modelo ONNX cargado correctamente");
 }
 
-// ¿Está el modelo cargado y listo para predecir?
-function isReady() {
-    return session !== null;
-}
-
-// Versión del modelo
-function getModelVersion() {
-    return MODEL_VERSION;
+// Indicar si el modelo está cargado
+function isModelReady() {
+    return session !== undefined;
 }
 
 // Obtener nombres de las características
@@ -42,21 +30,16 @@ function getFeatures() {
     return norm.features;
 }
 
-// Realizar predicción
-async function predict(features) {
+// Realizar predicción y guardarla en MongoDB
+async function predict(features, meta = {}) {
 
     // Validar entrada
     if (
         !Array.isArray(features) ||
         features.length !== norm.mean.length ||
-        !features.every(v =>
-            typeof v === "number" && Number.isFinite(v)
-        )
+        !features.every(v => typeof v === "number" && Number.isFinite(v))
     ) {
-        const error = new Error(
-            `Se esperan ${norm.mean.length} valores numéricos`
-        );
-
+        const error = new Error(`Se esperan ${norm.mean.length} valores numéricos`);
         error.status = 400;
         throw error;
     }
@@ -82,24 +65,32 @@ async function predict(features) {
     });
 
     // Calcular latencia
-    const latencyMs = Number(
-        (performance.now() - inicio).toFixed(2)
-    );
+    const latencyMs = Number((performance.now() - inicio).toFixed(2));
 
     const prediction = resultado[session.outputNames[0]].data[0];
 
+    // Guardar la predicción en la base de datos
+    try {
+        const registro = new Prediction({
+            dataId: meta.dataId ?? null,
+            features: features,
+            prediction: prediction,
+            featureCount: features.length,
+            source: meta.source ?? "unknown",
+            correlationId: meta.correlationId ?? null,
+            latencyMs: latencyMs
+        });
 
-    // Devolver los valores
-    return {
-        prediction: prediction,
-        latencyMs
-    };
+        return await registro.save();
+    } catch (err) {
+        throw new Error(`Error al guardar la predicción: ${err.message}`);
+    }
 }
+
 
 module.exports = {
     initModel,
-    isReady,
-    getModelVersion,
+    isModelReady,
     getFeatures,
-    predict
+    predict,
 };

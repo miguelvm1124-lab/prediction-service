@@ -16,20 +16,25 @@ copy .env.example .env
 node server.js
 ```
 
+(también se puede arrancar con `npm start`)
+
 Si todo va bien sale:
 
 ```
-Conectado a MongoDB
+Conexión a la base de datos establecida
 Modelo ONNX cargado correctamente
 Servidor en http://localhost:3002
 ```
 
-El `.env` tiene dos variables:
+El `.env` tiene tres variables:
 
 ```
 PORT=3002
 MONGO_URI=mongodb://localhost:27017/prediction
+MODEL_VERSION=v1.0
 ```
+
+`MODEL_VERSION` es la versión del modelo que devuelve `/ready`.
 
 El `.env` no se sube a GitHub (está en el .gitignore), por eso he dejado un `.env.example` con lo mismo.
 
@@ -52,7 +57,7 @@ He seguido lo que pone en el documento de contratos.
 { "features": ["consumo_t", "consumo_t-1", "consumo_t-2", "hora", "dia_semana", "mes", "dia_mes"] }
 ```
 
-**POST /predictions** → hace la predicción. Ejemplo de body (es la fila 20 del dataset, el valor real fue 26,5):
+**POST /predictions** → hace la predicción y la guarda en MongoDB. Ejemplo de body (es la fila 20 del dataset, el valor real fue 26,5):
 ```json
 {
   "features": [0.427, 16.86, 1.289, 9, 0, 1, 1],
@@ -74,7 +79,10 @@ Respuesta (201):
 }
 ```
 
-Si no se mandan 7 números devuelve 400 (`Se esperan 7 valores numéricos`), si el modelo no está listo 503 y si falla otra cosa 500.
+Errores:
+- 400 si no se mandan 7 números (`Se esperan 7 valores numéricos`) o si `featureCount` no es 7 (`featureCount debe ser 7`).
+- 503 si el modelo no está listo.
+- 500 si falla otra cosa (el modelo o al guardar en Mongo).
 
 ## Cómo está organizado
 
@@ -85,16 +93,27 @@ server.js                      -> conecta a Mongo, carga el modelo y arranca el 
 server_old.js                  -> versión original, todo en un archivo (no se usa)
 src/app.js                     -> crea la app de Express y registra las rutas
 src/routes/                    -> qué URL va a qué función del controlador
-src/controllers/               -> recibe la petición, llama a los servicios y responde
-src/services/prediction.service.js -> valida, normaliza y ejecuta el modelo
-src/services/storage.service.js    -> guarda la predicción en Mongo
+src/controllers/               -> recibe la petición, llama al servicio y responde
+src/services/prediction.service.js -> valida, normaliza, ejecuta el modelo y guarda la predicción en Mongo
 src/models/prediction.model.js     -> esquema de Mongoose
 modelo/                        -> modelo.onnx y normalizacion.json
 ```
 
 ## Qué se guarda en MongoDB
 
-Base de datos `prediction`, colección `predictions`. Por cada predicción guardo lo que pide la tarjeta de persistencia: el `dataId`, las `features`, la `prediction`, el `featureCount`, el `source` y la `latencyMs` (medida en el servicio con `performance.now()`). Además guardo el `correlationId` del contrato y las fechas. Lo del `dataId` sirve para poder saber luego de qué muestra del acquisition-service salió cada predicción.
+Base de datos `prediction`, colección `predictions`. Por cada predicción se guarda:
+
+- `dataId`: de qué muestra del acquisition-service sale la predicción
+- `features`: los 7 valores sin normalizar
+- `prediction`: el resultado del modelo
+- `featureCount`: 7
+- `source`: quién la ha pedido (si no se manda se guarda `"unknown"`)
+- `correlationId`: para seguir la petición entre servicios
+- `latencyMs`: lo que tarda en predecir (medido con `performance.now()`)
+- `modelName`: el modelo usado (`modelo.onnx`)
+- `createdAt` y `updatedAt`: las fechas, las pone Mongoose solo
+
+Lo del `dataId` sirve para poder saber luego de qué muestra salió cada predicción.
 
 ## El modelo
 

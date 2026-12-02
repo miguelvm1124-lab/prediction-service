@@ -1,51 +1,32 @@
+'use strict';
 const mongoose = require("mongoose");
+const Schema = mongoose.Schema;
 
-// Esquema de cada predicción almacenada
-const predictionSchema = new mongoose.Schema({
-  // Vector de características recibido (sin normalizar)
-  features: {
-    type: [Number],
-    required: true,
-    validate: {
-      validator: values =>
-        values.length === 7 && values.every(Number.isFinite),
-      message: "Expected seven finite numeric features"
+// Esquema de una predicción almacenada
+const PredictionSchema = new Schema(
+    {
+        // Trazabilidad: ID del dato origen (meta.dataId)
+        dataId: { type: String, default: null },
+
+        // Features usadas para la predicción (sin normalizar)
+        features: { type: [Number], required: true },
+
+        // Resultado del modelo
+        prediction: { type: Number, required: true },
+
+        // Metadatos
+        featureCount: { type: Number, required: true },
+        source: { type: String, default: "unknown" },
+        correlationId: { type: String, default: null },
+
+        // Información técnica
+        latencyMs: { type: Number, required: true },
+        modelName: { type: String, default: "modelo.onnx" }
+    },
+    {
+        // Añade automáticamente createdAt y updatedAt
+        timestamps: true
     }
-  },
+);
 
-  // Resultado del modelo
-  prediction: {
-    type: Number,
-    required: true
-  },
-
-  // Metadatos enviados por el orquestador
-  featureCount: {
-    type: Number,
-    required: true,
-    enum: [7]
-  },
-  dataId: {
-    type: String,
-    default: null
-  },
-  source: {
-    type: String,
-    default: null
-  },
-  correlationId: {
-    type: String,
-    default: null
-  },
-
-  // Información de la ejecución
-  latencyMs: {
-    type: Number,
-    required: true
-  }
-}, {
-  timestamps: true,
-  collection: "predictions"
-});
-
-module.exports = mongoose.model("Prediction", predictionSchema);
+module.exports = mongoose.model("Prediction", PredictionSchema);

@@ -7,8 +7,10 @@ const router = express.Router();
 router.get("/health", controller.health);
 router.get("/ready", controller.ready);
 
-// Características y predicciones
+// Modelo
 router.get("/features", controller.getFeatures);
+
+// Predicciones
 router.post("/predictions", controller.predict);
 
 module.exports = router;

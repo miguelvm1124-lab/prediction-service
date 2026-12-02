@@ -1,29 +1,30 @@
-const predictionService = require("../services/prediction.service");
-const storageService = require("../services/storage.service");
+'use strict';
 
-// GET /health -> el servicio está en funcionamiento
+const predictionService = require("../services/prediction.service");
+
+const MODEL_VERSION = process.env.MODEL_VERSION || "v1.0";
+
+// Comprobar que el servicio está en funcionamiento
 function health(req, res) {
-    res.status(200).json({
+    res.json({
         status: "ok",
         service: "prediction-service"
     });
 }
 
-// GET /ready -> el modelo está cargado y se puede predecir
+// Comprobar que el modelo ONNX está cargado y listo
 function ready(req, res) {
-    const modelVersion = predictionService.getModelVersion();
-
-    if (!predictionService.isReady()) {
-        return res.status(503).json({
-            ready: false,
-            modelVersion,
-            message: "Model is not ready"
+    if (predictionService.isModelReady()) {
+        return res.status(200).json({
+            ready: true,
+            modelVersion: MODEL_VERSION
         });
     }
 
-    res.status(200).json({
-        ready: true,
-        modelVersion
+    res.status(503).json({
+        ready: false,
+        modelVersion: MODEL_VERSION,
+        message: "Model is not ready"
     });
 }
 
@@ -38,41 +39,29 @@ function getFeatures(req, res) {
 async function predict(req, res) {
 
     // 503 si el modelo no está listo
-    if (!predictionService.isReady()) {
+    if (!predictionService.isModelReady()) {
         return res.status(503).json({
             error: "Model is not ready"
         });
     }
 
     try {
-        const { features, meta = {} } = req.body || {};
+        const { features, meta } = req.body || {};
 
         // featureCount debe ser 7 (contrato)
-        if (meta.featureCount !== undefined && meta.featureCount !== 7) {
+        if (meta && meta.featureCount !== undefined && meta.featureCount !== 7) {
             return res.status(400).json({
                 error: "featureCount debe ser 7"
             });
         }
 
-        const {prediction, latencyMs} =
-                await predictionService.predict(features);
-
-        // Guardar el resultado en MongoDB
-        const documento = await storageService.savePrediction({
-            dataId: meta.dataId ?? null,
-            features,
-            prediction,
-            featureCount: meta.featureCount ?? features.length,
-            source: meta.source ?? null,
-            correlationId: meta.correlationId ?? null,
-            latencyMs
-        });
+        const guardada = await predictionService.predict(features, meta || {});
 
         res.status(201).json({
-            predictionId: documento._id,
-            prediction: prediction,
-            timestamp: documento.createdAt,
-            latencyMs: latencyMs
+            predictionId: guardada._id,
+            prediction: guardada.prediction,
+            timestamp: guardada.createdAt,
+            latencyMs: guardada.latencyMs
         });
 
     } catch (error) {
