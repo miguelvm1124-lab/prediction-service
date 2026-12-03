@@ -1,10 +1,8 @@
-'use strict';
-
 const predictionService = require("../services/prediction.service");
 
 const MODEL_VERSION = process.env.MODEL_VERSION || "v1.0";
 
-// Comprobar que el servicio está en funcionamiento
+// Comprobar que el servicio está encendido
 function health(req, res) {
     res.json({
         status: "ok",
@@ -12,15 +10,14 @@ function health(req, res) {
     });
 }
 
-// Comprobar que el modelo ONNX está cargado y listo
+// Comprobar que el modelo está cargado y se puede predecir
 function ready(req, res) {
     if (predictionService.isModelReady()) {
-        return res.status(200).json({
+        return res.json({
             ready: true,
             modelVersion: MODEL_VERSION
         });
     }
-
     res.status(503).json({
         ready: false,
         modelVersion: MODEL_VERSION,
@@ -37,8 +34,7 @@ function getFeatures(req, res) {
 
 // Procesar petición de predicción
 async function predict(req, res) {
-
-    // 503 si el modelo no está listo
+    // Si el modelo no está cargado no se puede predecir
     if (!predictionService.isModelReady()) {
         return res.status(503).json({
             error: "Model is not ready"
@@ -46,17 +42,32 @@ async function predict(req, res) {
     }
 
     try {
-        const { features, meta } = req.body || {};
+        const { features, meta = {} } = req.body || {};
 
-        // featureCount debe ser 7 (contrato)
-        if (meta && meta.featureCount !== undefined && meta.featureCount !== 7) {
+        // El contrato exige featureCount = 7
+        if (meta.featureCount !== undefined && meta.featureCount !== 7) {
             return res.status(400).json({
                 error: "featureCount debe ser 7"
             });
         }
 
-        const guardada = await predictionService.predict(features, meta || {});
+        // Hacer la predicción midiendo lo que tarda
+        const inicio = performance.now();
+        const prediccion = await predictionService.predict(features);
+        const latencyMs = Number((performance.now() - inicio).toFixed(2));
 
+        // Guardar la predicción con sus metadatos
+        const guardada = await predictionService.savePrediction({
+            dataId: meta.dataId,
+            features: features,
+            featureCount: features.length,
+            prediction: prediccion,
+            latencyMs: latencyMs,
+            source: meta.source,
+            correlationId: meta.correlationId
+        });
+
+        // Respuesta según el contrato
         res.status(201).json({
             predictionId: guardada._id,
             prediction: guardada.prediction,
@@ -66,7 +77,6 @@ async function predict(req, res) {
 
     } catch (error) {
         console.error(error);
-
         res.status(error.status || 500).json({
             error: error.status === 400
                 ? error.message

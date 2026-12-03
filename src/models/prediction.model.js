@@ -2,31 +2,25 @@
 const mongoose = require("mongoose");
 const Schema = mongoose.Schema;
 
-// Esquema de una predicción almacenada
-const PredictionSchema = new Schema(
-    {
-        // Trazabilidad: ID del dato origen (meta.dataId)
-        dataId: { type: String, default: null },
+// Esquema de una predicción guardada en MongoDB
+const PredictionSchema = new Schema({
+    // Muestra de la que sale la predicción (meta.dataId)
+    dataId: { type: String },
 
-        // Features usadas para la predicción (sin normalizar)
-        features: { type: [Number], required: true },
+    // Las 7 features sin normalizar
+    features: { type: [Number], required: true },
+    featureCount: { type: Number, required: true },
 
-        // Resultado del modelo
-        prediction: { type: Number, required: true },
+    // Resultado del modelo y lo que ha tardado
+    prediction: { type: Number, required: true },
+    latencyMs: { type: Number, required: true },
 
-        // Metadatos
-        featureCount: { type: Number, required: true },
-        source: { type: String, default: "unknown" },
-        correlationId: { type: String, default: null },
-
-        // Información técnica
-        latencyMs: { type: Number, required: true },
-        modelName: { type: String, default: "modelo.onnx" }
-    },
-    {
-        // Añade automáticamente createdAt y updatedAt
-        timestamps: true
-    }
-);
+    // Quién la ha pedido y para seguir la petición entre servicios
+    source: { type: String },
+    correlationId: { type: String }
+}, {
+    // createdAt y updatedAt automáticos
+    timestamps: true
+});
 
 module.exports = mongoose.model("Prediction", PredictionSchema);

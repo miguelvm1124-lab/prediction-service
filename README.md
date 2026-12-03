@@ -93,8 +93,8 @@ server.js                      -> conecta a Mongo, carga el modelo y arranca el 
 server_old.js                  -> versión original, todo en un archivo (no se usa)
 src/app.js                     -> crea la app de Express y registra las rutas
 src/routes/                    -> qué URL va a qué función del controlador
-src/controllers/               -> recibe la petición, llama al servicio y responde
-src/services/prediction.service.js -> valida, normaliza, ejecuta el modelo y guarda la predicción en Mongo
+src/controllers/               -> recibe la petición, comprueba los errores, mide la latencia, guarda y responde
+src/services/prediction.service.js -> valida, normaliza y ejecuta el modelo (predict) y guarda en Mongo (savePrediction)
 src/models/prediction.model.js     -> esquema de Mongoose
 modelo/                        -> modelo.onnx y normalizacion.json
 ```
@@ -105,15 +105,14 @@ Base de datos `prediction`, colección `predictions`. Por cada predicción se gu
 
 - `dataId`: de qué muestra del acquisition-service sale la predicción
 - `features`: los 7 valores sin normalizar
-- `prediction`: el resultado del modelo
 - `featureCount`: 7
-- `source`: quién la ha pedido (si no se manda se guarda `"unknown"`)
-- `correlationId`: para seguir la petición entre servicios
+- `prediction`: el resultado del modelo
 - `latencyMs`: lo que tarda en predecir (medido con `performance.now()`)
-- `modelName`: el modelo usado (`modelo.onnx`)
+- `source`: quién la ha pedido
+- `correlationId`: para seguir la petición entre servicios
 - `createdAt` y `updatedAt`: las fechas, las pone Mongoose solo
 
-Lo del `dataId` sirve para poder saber luego de qué muestra salió cada predicción.
+`dataId`, `source` y `correlationId` salen del `meta` de la petición; si no se mandan, no se guardan. Lo del `dataId` sirve para poder saber luego de qué muestra salió cada predicción.
 
 ## El modelo
 
